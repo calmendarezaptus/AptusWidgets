@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import PrebillApiClient from '../src/PrebillApiClient.js';
 import { registerCatalogRoutes } from '../src/catalogs.js';
-import { sendError } from '../src/http.js';
+import { sendError, hasMaxDecimals } from '../src/http.js';
 
 const config = { async get() { return { endpoint: 'https://api.example/base/', token: 'SECRETO' }; } };
 const httpError = (status, data) => Object.assign(new Error('axios https://api.example/base/x?token=SECRETO'), status ? { response: { status, data } } : {});
@@ -23,6 +23,24 @@ test('cliente: 409 conserva mensaje; 500 se vuelve 502 genérico; red caída en 
     await assert.rejects(make(httpError(500, { error: 'stack interno' })).request('get', '/gastos'), e => e.status === 502 && !/stack/.test(e.message));
     await assert.rejects(make(httpError()).request('post', '/gastos'), e => e.status === 502 && e.outcome_unknown === true && !JSON.stringify(e).includes('SECRETO') && !e.message.includes('SECRETO'));
     await assert.rejects(make(httpError()).request('get', '/gastos'), e => e.outcome_unknown === false);
+});
+
+test('cliente: 502/503/504 del proxy en escritura = outcome_unknown; con error JSON de la API no', async () => {
+    const make = err => new PrebillApiClient('1', { config, http: { async request() { throw err; } } });
+    for (const status of [502, 503, 504]) {
+        await assert.rejects(make(httpError(status, '<html>Proxy Error</html>')).request('post', '/prebills/1/estado'), e => e.status === 502 && e.outcome_unknown === true);
+        await assert.rejects(make(httpError(status, '<html>Proxy Error</html>')).request('get', '/prebills'), e => e.outcome_unknown === false);
+        await assert.rejects(make(httpError(status, { error: 'Books rechazó la factura.' })).request('post', '/prebills/1/estado'), e => e.outcome_unknown === false);
+    }
+    await assert.rejects(make(httpError(500, { error: 'x' })).request('patch', '/gastos/1'), e => e.outcome_unknown === false);
+});
+
+test('hasMaxDecimals: acepta todos los valores con 2 (o 6) decimales y rechaza los que tienen más', () => {
+    for (let c = 1; c <= 1000000; c++) assert.ok(hasMaxDecimals(Number((c / 100).toFixed(2))), `rechazó ${c / 100}`);
+    for (const v of [1.1, 1.15, 2.2, 0.29, 4.9, 8.05, 1234567.89, 0, 24]) assert.ok(hasMaxDecimals(v), String(v));
+    for (const v of [1.001, 0.125, 1 / 3, NaN, Infinity, '1.1', null]) assert.ok(!hasMaxDecimals(v), String(v));
+    for (let c = 150000; c <= 250000; c++) assert.ok(hasMaxDecimals(Number((c / 10000).toFixed(4)), 6), `rechazó TC ${c / 10000}`);
+    assert.ok(hasMaxDecimals(17.123456, 6)); assert.ok(!hasMaxDecimals(17.1234567, 6));
 });
 
 test('cliente: sin conexión configurada responde 503', async () => {
