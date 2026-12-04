@@ -8,7 +8,7 @@ los reportes (WIP, Reporte 03 y los demás de ReportesAptus). **Todo es de solo 
 | Proyecto de Catalyst | `ReportsForAptusFinancials` (`247000003819490`) |
 | URL de la función | `https://reportsforaptusfinancials-730085095.development.catalystserverless.com/server/aptus_report_services` |
 | Función | `aptus_report_services` → `functions/aptus_report_services` |
-| Slates (3 de 3) | WIP (publicada); Ingresos (Reporte 03, publicada); Cobranza (estado de cuenta, facturas con CFDI, LEDES; publicada) |
+| Slates (3 de 3) | WIP (publicada); Ingresos (Reporte 03, publicada); Cobranza (estado de cuenta, facturas con CFDI, LEDES; publicada). Rediseñadas el 2026-12-04 como tablas densas (ver Pendientes, punto 6) |
 
 ## Piezas
 
@@ -77,3 +77,38 @@ Pruebas: `cd functions/aptus_report_services && npm test` (8). Filtros desconoci
    (igual al de Books; 3 facturas con saldo, 5 en total), 5 Prebills facturadas, LEDES de la #3 =
    4,520.00 con 2 líneas, Prebill 9999 → "no existe". 5 pruebas. Slate y CORS verificados: la Slate
    publicada da las mismas cifras, sin escrituras.
+6. Rediseño de las 3 pantallas (2026-12-04): había que hacer demasiado scroll. Se tomó como referencia
+   el WIP y el Reporte 03 originales de ReportesAptus (paquete pedido con
+   `docs/PROMPT_REPORTES_APTUS_DISENO_ORIGINAL.md`, descomprimido en `_archivo/reportes-aptus-diseno/`,
+   que no se versiona; su `ESPECIFICACION.md` dice de qué campo de la API sale cada columna). Se
+   conservaron los colores y temas de Aptus. Común a las 3:
+   - Encabezado, filtros y totales compactos: los filtros en una barra y los totales en una franja.
+   - Una tabla densa (filas de ~25 px) con encabezado fijo, dentro de un recuadro de casi toda la
+     ventana. Montos como el original: `$1,234.56` y el código de moneda aparte.
+   - Las Slates se publican solas al subir a `main` (unos minutos); no hace falta desplegarlas a mano.
+
+   **WIP** (`2e1b73d`): árbol Moneda → Responsable → Cliente → Proyecto → renglones en una sola tabla,
+   como el original; la API no tiene nivel moneda y se arma en la pantalla. Niveles por color (moneda
+   en el color del tema), clic en toda la fila, botones "Ver hasta" (al entrar, hasta Cliente). Renglón
+   en una línea con descripción recortada ("Descripción completa" la muestra entera); tiempos, luego
+   gastos y fijos, por fecha. Pestañas de resumen por responsable, cliente (sumado entre responsables),
+   proyecto y abogado, con total por moneda. La búsqueda y el responsable sí acotan el árbol (en el
+   original no). 9 pruebas.
+
+   **Ingresos** (`0055b9d`): pestaña de entrada "Detalle por factura": Moneda de la factura →
+   Responsable → Cliente → Factura en una tabla con columnas alineadas, "—" para cero y Total general
+   fijo abajo (el original repetía un encabezado y una tabla por factura). Al abrir una factura: una
+   fila por abogado (en la moneda de la factura y en MXN; TC del CFDI o, si no lo trae, Σ MXN / Σ
+   aplicado de los pagos) y una línea con pagos y avisos. "Ver hasta" por nivel (al entrar, hasta
+   Factura). Resúmenes por responsable y abogado con fila de Total; el cuadre va en la franja de
+   totales. 9 pruebas.
+
+   **Cobranza** (`ac34c95`): sin original de referencia; mismo estilo. Antigüedad de saldos como tabla
+   (una fila por moneda) en lugar de gráficas; facturas agrupadas por moneda con subtotal; Facturas y
+   CFDI en una línea por factura (UUID y avisos en el title); LEDES con el formulario en una barra.
+   6 pruebas.
+
+   Probadas en Chrome (1440 y 1920 px) con los datos de ejemplo del paquete y, ya publicadas, con la
+   org de pruebas: WIP 179 renglones pendientes (733,929.98 MXN / 1,451.00 USD); Ingresos 2020-01-01 a
+   2026-11-30 = 5,953,251.93 MXN, 91 pagos, 85 facturas, cuadra; Cobranza Avolar saldo 1,154.00 MXN,
+   6 Prebills facturadas, LEDES de la #11 = 13,840.00 con 3 líneas. Sin errores de consola.
