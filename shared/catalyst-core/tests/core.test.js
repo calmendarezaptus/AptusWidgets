@@ -4,6 +4,7 @@ import express from 'express';
 import PrebillApiClient from '../src/PrebillApiClient.js';
 import { registerCatalogRoutes } from '../src/catalogs.js';
 import { sendError, hasMaxDecimals } from '../src/http.js';
+import AuthService from '../src/AuthService.js';
 
 const config = { async get() { return { endpoint: 'https://api.example/base/', token: 'SECRETO' }; } };
 const httpError = (status, data) => Object.assign(new Error('axios https://api.example/base/x?token=SECRETO'), status ? { response: { status, data } } : {});
@@ -93,4 +94,19 @@ test('sendError oculta el mensaje de un 500', () => {
     sendError(res, new Error('TypeError interno'), 'Error interno.');
     console.error = original;
     assert.equal(res.code, 500); assert.equal(res.body.error, 'Error interno.');
+});
+
+test('auth: Books rechaza el token (401 o código 57) → pide uno forzado a /f/<org> y reintenta una sola vez', async () => {
+    const make = () => { const urls = []; let n = 0; return { urls, auth: new AuthService('636939444', { http: async c => { urls.push(c.url); return { data: { access_token: `t${++n}` } }; } }) }; };
+    const rejected = [Object.assign(new Error('401'), { response: { status: 401, data: {} } }), Object.assign(new Error('57'), { response: { status: 400, data: { code: 57 } } })];
+    for (const err of rejected) {
+        const { urls, auth } = make(); const seen = [];
+        assert.equal(await auth.withToken(async t => { seen.push(t); if (seen.length === 1) throw err; return 'ok'; }), 'ok');
+        assert.deepEqual(seen, ['t1', 't2']);
+        assert.deepEqual(urls, ['https://donatello.aptuslegal.app/oauth/token/636939444', 'https://donatello.aptuslegal.app/oauth/token/f/636939444']);
+    }
+    // Solo un reintento: si el token forzado también se rechaza, sale el error.
+    { const { urls, auth } = make(); await assert.rejects(auth.withToken(async () => { throw rejected[0]; }), e => e === rejected[0]); assert.equal(urls.length, 2); }
+    // Otros errores no reintentan.
+    { const { urls, auth } = make(); const err = Object.assign(new Error('500'), { response: { status: 500, data: {} } }); await assert.rejects(auth.withToken(async () => { throw err; }), e => e === err); assert.equal(urls.length, 1); }
 });

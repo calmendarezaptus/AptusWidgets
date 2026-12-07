@@ -5,7 +5,7 @@ cada función.
 
 | Archivo | Qué hace |
 |---|---|
-| `src/AuthService.js` | Token de Zoho por organización desde el broker Donatello (`AUTH_TOKEN`) |
+| `src/AuthService.js` | Token de Zoho por organización desde el broker Donatello (`AUTH_TOKEN`). `withToken(call)`: si Books responde 401 o `code: 57`, pide un token forzado a `/oauth/token/f/<org>` y repite la llamada una vez |
 | `src/DbConfigService.js` | Endpoint y token de ReportesSandbox desde `cm_global_vars` de Books, en caché 6 h (segmento `APTUS_MIRROR_CONN_DATA`) |
 | `src/PrebillApiClient.js` | Cliente único de ReportesSandbox: token en query, 30 s, errores mapeados, nunca propaga el error de axios (trae el token) |
 | `src/http.js` | `sendError` (contrato `{ error, stage, outcome_unknown }`) e `isValidOrganizationId` |
