@@ -55,7 +55,10 @@ marca con su propia función (`GET /abogados-responsables`, solo lectura).
 | POST | `/:org/tarifas` | solo **general** y de **cliente** (todos, + nivel, + abogado). Propia del abogado, de nivel o de proyecto → 403 con dónde se editan. Misma combinación + moneda reemplaza (regla de la API) |
 | PATCH / DELETE | `/:org/tarifas/:id` | solo `tarifa`; antes revisa que la tarifa sea general o de cliente (si no, 403 sin escribir) |
 | GET | `/:org/impuestos` | → `GET /zoho/impuestos` (lectura) |
-| GET / PATCH | `/:org/clientes/:id/config` | `zoho_tax_id` (debe existir en Books → si no 422; `''` lo quita) e `idioma` (`es`, `en`, `''` = el de Books) |
+| GET / PATCH | `/:org/clientes/:id/config` | `zoho_tax_id` (debe existir en Books → si no 422; `''` lo quita), `idioma` (`es`, `en`, `''` = el de Books) y `razon_social_omision_id` (entero o `null` = cliente padre) |
+| GET | `/:org/razones-sociales` | razones sociales hijas de todos los clientes, con resumen; filtros `cliente_id`, `q`, `activa` |
+| GET / POST | `/:org/clientes/:clienteId/razones-sociales` | las del cliente / alta: `rfc`, `nombre`, `regimen_fiscal` (3 dígitos), `cp` (5), `uso_cfdi_omision`, `tipo` (`nacional`/`extranjero`/`publico_general`), `residencia_fiscal` y `num_reg_id_trib` (extranjero), `email`, `notas` |
+| PATCH / DELETE | `/:org/razones-sociales/:razonId` | solo los campos cambiados y `activa`; Aptus no borra una con CFDI (se desactiva) |
 
 Quitar la marca de responsable no borra las asignaciones (regla de ReportesSandbox). Desactivar no
 borra tiempos ni asignaciones; la pantalla pide confirmación.
@@ -80,10 +83,10 @@ borra tiempos ni asignaciones; la pantalla pide confirmación.
 ## Pruebas
 
 ```bash
-cd functions/aptus_settings_services && npm test   # 15
+cd functions/aptus_settings_services && npm test   # 20
 cd UniversalAptusLawyerSettings && npm test        # 3
 cd UniversalAptusFirmSettings && npm test          # 4
-cd UniversalAptusRateSettings && npm test          # 6
+cd UniversalAptusRateSettings && npm test          # 7
 ```
 
 ## Pendientes
@@ -109,3 +112,9 @@ cd UniversalAptusRateSettings && npm test          # 6
    Repo, Slate y CORS verificados: la Slate publicada da los mismos datos, sin escrituras ni errores.
 7. Prueba del usuario: poner y quitar una tarifa general; a un cliente de prueba cambiarle el IVA y el
    idioma y regresarlos; agregar, editar y quitar una tarifa por nivel.
+8. Razones sociales hijas (2026-12-11, CFDI fase 3): función (`c268d5b`) desplegada; en vivo 4 activas de 3
+   clientes. Pestaña **Razones sociales** en Tarifas y clientes (`c3ff72c`): reporte con filtro por cliente,
+   búsqueda y estado, CFDI vigentes y último uso; alta, edición, activar/desactivar y borrar; receptor por
+   omisión del cliente. Probada en Chrome sin escribir.
+9. Prueba del usuario: agregar una razón social hija a un cliente de prueba, ponerla como receptor por
+   omisión, timbrar a su nombre en modo prueba y desactivarla.

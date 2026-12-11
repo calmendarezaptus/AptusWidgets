@@ -62,6 +62,44 @@ Probado en Chrome con datos reales sin escribir: INV-000808 (USD) con TC de Book
 puede cancelar por su complemento PRBP-183 en proceso; PRBP-183 muestra la cancelación y baja acuse XML y PDF
 original. Cada pantalla 6 pruebas.
 
+## Fase 3 (2026-12-11)
+
+Contrato: manual de la API de ReportesSandbox (artifact KQoQmbdQtqNecNbGRsuaYE). Folios: parte `000807-1`,
+agrupado `G-000002`; un sustituto toma la siguiente `n` libre. Sin bloqueo por diferencia de 0.5 %.
+
+Función (commit `20e42d6`, desplegada, 11 pruebas). `moneda` acepta `factura`/`mxn`/`usd`/`eur` (en
+minúsculas; USD↔EUR no; de MXN a USD/EUR solo TC `banxico` o `manual`). `receptor_id` en preparar,
+borrador y timbrar: sin él, el de omisión del cliente; `principal`/null el cliente padre; un número, una
+razón social hija. Rutas nuevas:
+
+| Método | Ruta | Reglas |
+|---|---|---|
+| GET | `/:org/clientes/:clienteId/razones-sociales` | receptores posibles del cliente |
+| POST | `/:org/cfdi/preparar-division` | `{invoice_id, partes:[{lineas}\|{importe}]}` o `agrupar:"concepto"`; hasta 20 partes, todas del mismo tipo |
+| POST | `/:org/cfdi/preparar-agrupado` | `{agrupado:{invoice_ids (2–50, sin repetir), consolidar}}` |
+| POST | `/:org/cfdi/timbrar` | además `division` o `agrupado` → 202 con `cfdi_ids` |
+| GET / POST | `/:org/cfdi/:id/sustituir` | vista previa / timbra el sustituto (relación 04) y cancela el anterior con motivo 01 → 202 |
+| POST | `/:org/cfdi/complemento/preparar/:paymentId` | reparto a mano: `documentos:[{cfdi_id, importe}]` |
+| POST | `/:org/cfdi/complemento` | acepta `documentos` |
+
+Probado en vivo sin timbrar: INV-000590 a USD (29.19 USD, TC 19.8703); división 000590-2/-3; agrupado G-000003.
+
+Pantallas (las 3 comparten también `src/components/Fase3.tsx`; `cfdi.ts`, `Comun.tsx`, `Fase3.tsx` y
+`tests/cfdi.test.mjs` deben quedar idénticos):
+- **Por timbrar** (`30c0faf`, `8aa6b0f`): receptor (cliente padre o hija); pestañas Un CFDI / Dividir por
+  conceptos / Dividir por importe (una factura timbrada en parte solo por importe, con lo que falta por
+  timbrar); casillas para agrupar varias facturas en un CFDI (consolidado o no); moneda a MXN/USD/EUR.
+  CSV con Timbrado y Por timbrar. 10 pruebas.
+- **CFDI emitidos** (`f3f7b44`): facturas de cada CFDI, parte n de m y CFDI hermanos, receptor hijo,
+  sustitución (relación y "sustituido por"), `error_api` y bloqueantes; botón **Sustituir** (vigente, tipo
+  I, de aptus) con receptor, moneda y vista previa; al cancelar muestra el saldo que se libera.
+- **Complementos** (`7b139bd`): facturas con varios CFDI, reparto automático o "Ajustar a mano" por CFDI;
+  si los receptores son distintos, un complemento por receptor.
+
+Probado en Chrome con datos reales sin timbrar: INV-000590 por importe, INV-000597 por concepto,
+INV-000851 a USD, INV-000803 + INV-000806 agrupadas (G-000003); emitidos 12 (parte 1 de 2) y 14 (agrupado),
+vista previa del sustituto (000807-3); complementos con respuestas simuladas (no hay pagos pendientes).
+
 ## Decisiones pendientes (de la respuesta de ReportesSandbox, 2026-11-25)
 
 - Claves SAT propuestas: honorarios, fijos y gastos `80121600` / `E48` "Servicio" / objeto `02`;
@@ -102,3 +140,5 @@ celular. Función 7 pruebas; cada pantalla 5.
 2. ~~Slates y CORS~~ Hecho (2026-11-25): las 3 publicadas dan los mismos datos, sin escrituras ni errores.
 3. Prueba del usuario (modo prueba): completar en Books los datos fiscales de un cliente de prueba,
    timbrar una factura, ver XML/PDF, cancelar con motivo 02 y timbrar un complemento de una factura PPD.
+4. Prueba del usuario fase 3 (modo prueba): timbrar una factura dividida (por concepto y por importe), un
+   agrupado, uno a una razón social hija y uno en otra moneda; sustituir uno; complemento con reparto a mano.
