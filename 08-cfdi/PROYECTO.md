@@ -111,7 +111,7 @@ XML timbrado no se puede reconstruir con las tablas.
 - Migración: 14 CFDI, 40 adjuntos verificados por SHA-256, 0 errores. Ronda en vivo: CFDI 15 (sustituye al
   8), 16 (agrupado, sustituye al 14), 17 y 18 (división de INV-000590; el 18 en cancelación).
 - `adjuntar_en_books` está en `true`. **No hay campo del UUID en Books** (`campo_uuid` vacío: no existe `cf_uuid`
-  y `cf_cfdi_id` no se reutiliza). Para escribir el UUID en la factura hay que crear ese campo en Books.
+  y `cf_cfdi_id` no se reutiliza). Así se queda: el UUID vive en la base de ReportesSandbox.
 - La preferencia de mandar adjuntos por correo es por factura en Books, no por archivo.
 - Prompt: `docs/PROMPT_REPORTES_SANDBOX_CFDI_ADJUNTOS_BOOKS.md`.
 
@@ -138,6 +138,50 @@ Pantallas (`3221ee3`, `c4eb734`, `8d3fb17`; 11 pruebas cada una):
 Probado en Chrome con datos reales sin escribir: el agrupado 16 con XML y PDF en INV-000808 e INV-000761; el
 18 con el acuse XML; el XML del 15 descargado desde Books (`x-archivo-fuente: books`).
 
+## Reportes: filtros, Excel y saldos (2026-12-14)
+
+Excel real (`.xlsx`) sin dependencias: `src/lib/xlsx.ts` y `src/components/ExportarExcel.tsx`, iguales en las
+tres pantallas. Cada libro trae el título, los filtros aplicados y la fecha. El encabezado va en negritas y
+queda fijo, con filtros. Los importes son números con 2 decimales y las fechas son fechas de Excel. El texto
+nunca se toma como fórmula. Excel reemplaza al CSV. El PDF usa la impresión del navegador e imprime la tabla
+completa, sin el detalle.
+
+Los filtros se aplican en la pantalla (`filtrarCfdis`, `filtrarPagos` en `cfdi.ts`; `BarraFiltros` en
+`Comun.tsx`). Excel y PDF exportan lo filtrado.
+
+- **CFDI emitidos** (`28b712f`):
+  - Filtros: tipo, estado y origen (en la API); fechas de timbrado, cliente, moneda, método PUE/PPD y búsqueda
+    (en la pantalla).
+  - Excel: hoja "CFDI" (22 columnas) y, si hay complementos, la hoja "Documentos de complementos".
+  - El PDF agrega las columnas Cliente y UUID.
+- **Complementos de pago** (`bf1f1cd`):
+  - Pagos por complementar: filtros por fecha del pago, cliente, moneda y búsqueda.
+  - Complementos timbrados: ahora es una tabla completa, con filtros por estado, fechas, cliente y búsqueda.
+  - Cada tabla tiene su Excel (los complementos con la hoja "Facturas pagadas") y su PDF, que imprime solo esa
+    tabla.
+- **Por timbrar** (`63d8df2`): Excel en lugar de CSV.
+- **Saldos de CFDI** (nuevo; es una vista de CFDI emitidos, `?vista=saldos`, con su pestaña en las cuatro).
+  Muestra cada CFDI de ingreso con:
+  - total;
+  - pagado con complemento (complementos vigentes o en cancelación);
+  - saldo insoluto (total − pagado);
+  - cobrado sin complemento (pagos de Books que esperan complemento, de `pagos-por-complementar`);
+  - por cobrar (insoluto − cobrado sin complemento).
+
+  Cada complemento aparece con su liga, parcialidad, importe y saldo que deja; los cancelados van tachados y no
+  cuentan. Los PUE no llevan complemento y su insoluto es 0.
+  - Filtros: fechas, cliente, moneda, método, situación (con saldo, con cobros sin complemento, liquidados, PUE,
+    cancelados), incluir cancelados y búsqueda.
+  - Totales por moneda en tarjetas y en el pie de la tabla.
+  - Excel: hojas "Saldos" y "Complementos".
+
+13 pruebas en cada pantalla (Excel leído de vuelta con su CRC, filtros, saldos y totales). Probado en Chrome con
+datos reales, sin escribir: los 3 Excel abren en openpyxl con los filtros aplicados (5 CFDI de FLORA en USD,
+17 saldos, 1 complemento), y la vista de impresión muestra la tabla completa.
+
+Límite: la lista viene completa de `GET /cfdi` y se filtra en la pantalla. Si ReportesSandbox llega a
+paginarla, habrá que mandar fechas y cliente a la API.
+
 ## Decisiones pendientes (de la respuesta de ReportesSandbox, 2026-11-25)
 
 - Claves SAT propuestas: honorarios, fijos y gastos `80121600` / `E48` "Servicio" / objeto `02`;
@@ -145,7 +189,7 @@ Probado en Chrome con datos reales sin escribir: el agrupado 16 con XML y PDF en
 - `al_facturar` siempre es PPD; el sandbox quedó en `al_pagar`.
 - Callbacks: propuesta de ruta `/cfdi-callback` fuera del token, solo POST desde la IP de la API y con HMAC.
 - ¿Permitir cancelar una PPD cuyos complementos estén en proceso (202)? Hoy se bloquea (regla del SAT).
-- Escribir en Books: los adjuntos ya se suben (2026-12-14). El UUID no se escribe: falta el campo en Books.
+- Escribir en Books: los adjuntos ya se suben (2026-12-14). El UUID no se escribe en Books por decisión: vive en la base de ReportesSandbox.
 - Ninguna factura de Prebill se puede timbrar hoy sin corregir datos en Books (cliente sin RFC, línea
   sin IVA, factura en borrador).
 
@@ -181,4 +225,4 @@ celular. Función 7 pruebas; cada pantalla 5.
 4. Prueba del usuario fase 3 (modo prueba): timbrar una factura dividida (por concepto y por importe), un
    agrupado, uno a una razón social hija y uno en otra moneda; sustituir uno; complemento con reparto a mano.
 5. Prueba del usuario de adjuntos: timbrar una factura de prueba, ver sus adjuntos en Books y en "Archivos en
-   Books", y quitarlos con "Quitar de Books". Decidir si se crea el campo del UUID en las facturas de Books.
+   Books", y quitarlos con "Quitar de Books". 
