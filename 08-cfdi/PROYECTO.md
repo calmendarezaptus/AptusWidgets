@@ -100,6 +100,44 @@ Probado en Chrome con datos reales sin timbrar: INV-000590 por importe, INV-0005
 INV-000851 a USD, INV-000803 + INV-000806 agrupadas (G-000003); emitidos 12 (parte 1 de 2) y 14 (agrupado),
 vista previa del sustituto (000807-3); complementos con respuestas simuladas (no hay pagos pendientes).
 
+## Archivos en Books (2026-12-14)
+
+ReportesSandbox ya no guarda los archivos en disco (solo una cola temporal en `data/cfdi/cola/`). El XML y el
+PDF original de cada CFDI, y el acuse XML de una cancelación, son **adjuntos de la factura** (de cada factura
+en un agrupado) **o del pago** en Books. El PDF con leyenda y el acuse PDF salen en vivo de la API v2. Si un
+adjunto falta en Books, se vuelve a pedir por UUID a la API de facturación, que conserva cada documento. El
+XML timbrado no se puede reconstruir con las tablas.
+
+- Migración: 14 CFDI, 40 adjuntos verificados por SHA-256, 0 errores. Ronda en vivo: CFDI 15 (sustituye al
+  8), 16 (agrupado, sustituye al 14), 17 y 18 (división de INV-000590; el 18 en cancelación).
+- `adjuntar_en_books` está en `true`. **No hay campo del UUID en Books** (`campo_uuid` vacío: no existe `cf_uuid`
+  y `cf_cfdi_id` no se reutiliza). Para escribir el UUID en la factura hay que crear ese campo en Books.
+- La preferencia de mandar adjuntos por correo es por factura en Books, no por archivo.
+- Prompt: `docs/PROMPT_REPORTES_SANDBOX_CFDI_ADJUNTOS_BOOKS.md`.
+
+Función (`5f98fe9`, desplegada, 11 pruebas):
+
+| Método | Ruta | Reglas |
+|---|---|---|
+| GET | `/:org/cfdi/adjuntos-pendientes` | `{adjuntar_en_books, aviso, total, pendientes, errores, archivos[]}` |
+| GET | `/:org/cfdi/:id/adjuntos` | `{cfdi_id, adjuntos[]}` |
+| POST | `/:org/cfdi/:id/adjuntar` | `{confirmar:true}`: reintenta ya la subida a Books |
+| DELETE | `/:org/cfdi/:id/adjuntos` | `{confirmar:true}`: quita de Books los adjuntos de un CFDI **de prueba** (403 con uno real) |
+
+`GET /cfdi/:id` trae `adjuntos[]` (tipo, entidad, estado `pendiente`/`subido`/`error`/`eliminado`, nombre,
+fechas, intentos, error, próximo intento; sin `document_id`) y `avisos`. `archivos` sigue siendo el objeto de
+sí/no y significa "disponible". Las descargas pasan el encabezado `X-Archivo-Fuente` (`cola`/`local`/`books`/`api`).
+`/cfdi/proveedor` trae `adjuntos` (resumen).
+
+Pantallas (`3221ee3`, `c4eb734`, `8d3fb17`; 11 pruebas cada una):
+- **CFDI emitidos:** sección "Archivos en Books" en el detalle. Muestra cada adjunto, en qué factura o pago
+  quedó, su estado y el error o el próximo intento. Tiene "Subir ahora" si hay pendientes y "Quitar de Books"
+  (solo CFDI de prueba, con confirmación).
+- **Las tres:** el aviso de modo prueba dice si hay archivos por subir o con error, o si adjuntar está apagado.
+
+Probado en Chrome con datos reales sin escribir: el agrupado 16 con XML y PDF en INV-000808 e INV-000761; el
+18 con el acuse XML; el XML del 15 descargado desde Books (`x-archivo-fuente: books`).
+
 ## Decisiones pendientes (de la respuesta de ReportesSandbox, 2026-11-25)
 
 - Claves SAT propuestas: honorarios, fijos y gastos `80121600` / `E48` "Servicio" / objeto `02`;
@@ -107,7 +145,7 @@ vista previa del sustituto (000807-3); complementos con respuestas simuladas (no
 - `al_facturar` siempre es PPD; el sandbox quedó en `al_pagar`.
 - Callbacks: propuesta de ruta `/cfdi-callback` fuera del token, solo POST desde la IP de la API y con HMAC.
 - ¿Permitir cancelar una PPD cuyos complementos estén en proceso (202)? Hoy se bloquea (regla del SAT).
-- Escribir en Books (adjuntos y UUID): no implementado.
+- Escribir en Books: los adjuntos ya se suben (2026-12-14). El UUID no se escribe: falta el campo en Books.
 - Ninguna factura de Prebill se puede timbrar hoy sin corregir datos en Books (cliente sin RFC, línea
   sin IVA, factura en borrador).
 
@@ -142,3 +180,5 @@ celular. Función 7 pruebas; cada pantalla 5.
    timbrar una factura, ver XML/PDF, cancelar con motivo 02 y timbrar un complemento de una factura PPD.
 4. Prueba del usuario fase 3 (modo prueba): timbrar una factura dividida (por concepto y por importe), un
    agrupado, uno a una razón social hija y uno en otra moneda; sustituir uno; complemento con reparto a mano.
+5. Prueba del usuario de adjuntos: timbrar una factura de prueba, ver sus adjuntos en Books y en "Archivos en
+   Books", y quitarlos con "Quitar de Books". Decidir si se crea el campo del UUID en las facturas de Books.
