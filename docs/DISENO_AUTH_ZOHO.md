@@ -22,9 +22,9 @@
 - Para saber quién entró se usa `GET /books/v3/users` con el token del usuario y `is_current_user`, en lugar de `users/me`. Ese campo se confirmó en Books.
 - CORS: Catalyst acepta el encabezado `X-Aptus-Pase` en el preflight; se probó el 2026-12-17.
 
+**Login real probado en Sandbox (2026-12-17):** con la app OAuth "Aptus Widgets" y el permiso `ZohoBooks.settings.READ`, la ventana entregó el pase. `GET /636939444/auth/yo` de `aptus_cfdi_services` devolvió el usuario de Books (uid, correo, rol) con modo `observar`.
+
 **Falta:**
-1. Carlos registra la app OAuth y carga las variables (§3).
-2. Probar el login real con Sandbox.
 3. Probar Sandbox una semana en `observar` y decidir si pasa a `exigir`.
 4. Bitácora en el servidor (§8).
 5. `exigir`, solo con aprobación de Carlos.
