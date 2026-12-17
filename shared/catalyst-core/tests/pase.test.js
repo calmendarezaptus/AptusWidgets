@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import express from 'express';
-import { LLAVES_PUBLICAS, firmarPase, leerPase, verificarPase, usarPase, encabezadosUsuario, revisarPertenencia, _olvidarPertenencias } from '../src/pase.js';
+import { LLAVES_PUBLICAS, modoDe, firmarPase, leerPase, verificarPase, usarPase, encabezadosUsuario, revisarPertenencia, _olvidarPertenencias } from '../src/pase.js';
 import PrebillApiClient from '../src/PrebillApiClient.js';
 
 // Llave de prueba: se registra como kid "test" (la real k1 solo vive en el .env de aptus_settings_services).
@@ -43,7 +43,7 @@ async function servidor(opciones) {
 
 test('middleware: observar deja pasar y registra; apagado no registra', async () => {
     const logs = [];
-    const s = await servidor({ modo: 'observar', log: (...a) => logs.push(a) });
+    const s = await servidor({ modo: 'observar', orgs: '*', log: (...a) => logs.push(a) });
     try {
         assert.equal((await s.get('/636939444/datos')).status, 200);
         assert.equal(logs.length, 1);
@@ -65,7 +65,7 @@ test('middleware: observar deja pasar y registra; apagado no registra', async ()
 
 test('middleware: exigir solo en las organizaciones listadas; 401, 403 y pertenencia', async () => {
     const activos = new Set(['123']);
-    const s = await servidor({ modo: 'exigir', exigirOrgs: '636939444', log: () => {}, pertenencia: async (org, uid) => activos.has(uid) });
+    const s = await servidor({ modo: 'exigir', orgs: '*', exigirOrgs: '636939444', log: () => {}, pertenencia: async (org, uid) => activos.has(uid) });
     try {
         const sin = await s.get('/636939444/datos');
         assert.equal(sin.status, 401);
@@ -80,7 +80,7 @@ test('middleware: exigir solo en las organizaciones listadas; 401, 403 y pertene
         // Ruta sin organización numérica: la decide la ruta, no el middleware.
         assert.equal((await s.get('/auth/yo')).status, 404);
     } finally { s.cerrar(); }
-    const t = await servidor({ modo: 'exigir', exigirOrgs: '*', log: () => {}, pertenencia: async () => true });
+    const t = await servidor({ modo: 'exigir', orgs: '*', exigirOrgs: '*', log: () => {}, pertenencia: async () => true });
     try { assert.equal((await t.get('/897463505/datos')).status, 401); } finally { t.cerrar(); }
 });
 
@@ -106,7 +106,7 @@ test('PrebillApiClient manda X-Aptus-Usuario-* solo cuando hay usuario', async (
     assert.equal(visto.headers, undefined);
     const s = await (async () => {
         const app = express();
-        usarPase(app, { modo: 'observar', log: () => {} });
+        usarPase(app, { modo: 'observar', orgs: '*', log: () => {} });
         app.get('/:organizationId/x', async (req, res) => { await api.request('post', '/tiempos', { data: {} }); res.json({}); });
         const srv = app.listen(0); await new Promise(r => srv.once('listening', r)); return srv;
     })();
@@ -115,4 +115,17 @@ test('PrebillApiClient manda X-Aptus-Usuario-* solo cuando hay usuario', async (
         assert.equal(visto.headers['X-Aptus-Usuario-Id'], '123');
         assert.equal(visto.params.token, 't');
     } finally { s.close(); }
+});
+
+test('alcance: por omisión solo Sandbox; las demás organizaciones quedan apagadas', async () => {
+    assert.equal(modoDe('636939444', { modo: undefined, orgs: undefined }), 'observar');
+    assert.equal(modoDe('897463505', { modo: 'exigir', orgs: undefined }), 'apagado');
+    assert.equal(modoDe('897463505', { modo: 'exigir', orgs: '636939444,897463505' }), 'exigir');
+    const logs = [];
+    const s = await servidor({ modo: 'exigir', exigirOrgs: '*', log: (...a) => logs.push(a), pertenencia: async () => true });
+    try {
+        assert.equal((await s.get('/897463505/datos')).status, 200, 'Ava Firm sigue pública');
+        assert.equal((await s.get('/636939444/datos')).status, 401, 'Sandbox exige');
+        assert.equal(logs.length, 0);
+    } finally { s.cerrar(); }
 });

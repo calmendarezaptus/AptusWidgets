@@ -11,10 +11,10 @@
 | Paso | Estado |
 |---|---|
 | Verificador `shared/catalyst-core/src/pase.js` | Copiado a las 8 funciones. Pruebas en `shared/catalyst-core/tests/pase.test.js` |
-| Funciones | Desplegadas en modo **`observar`** (por omisión, sin variables): nada se bloquea. Todas responden `GET /:org/auth/yo` |
+| Funciones | Desplegadas. **Solo Sandbox (`636939444`) en `observar`**; las demás organizaciones quedan en `apagado` (decisión de Carlos, 2026-12-17). Se cambia con `APTUS_AUTH_ORGS`; el valor por omisión está en `pase.js`. Nada se bloquea. Todas responden `GET /:org/auth/yo` |
 | Login | Rutas `/auth/login` y `/auth/callback` **dentro de `aptus_settings_services`** (`services/LoginZohoService.js`, pruebas en `tests/login.test.js`) |
 | Llave de firma Ed25519 `k1` | La privada solo está en el `.env` de `aptus_settings_services` (git la ignora; viaja en el paquete de deploy como `AUTH_TOKEN`). La pública está en `pase.js` |
-| Pantallas | 21 pantallas, todas menos Inicio, que no llama funciones. Tienen `src/lib/sesion.ts` (envuelve `fetch`) y `src/components/SesionZoho.tsx` (indicador en la esquina). **Commit local, sin push** hasta probar el login real |
+| Pantallas | 21 pantallas, todas menos Inicio, que no llama funciones. Tienen `src/lib/sesion.ts` (envuelve `fetch`) y `src/components/SesionZoho.tsx` (indicador en la esquina). Publicadas. El indicador solo aparece en Sandbox (`VITE_AUTH_ORGS`, por omisión `636939444`) |
 | Encabezados a ReportesSandbox | `X-Aptus-Usuario-Id/-Email/-Nombre` ya se mandan cuando la llamada trae pase. El servidor todavía no los guarda (§8) |
 
 **Cambios respecto al diseño:**
@@ -25,7 +25,7 @@
 **Falta:**
 1. Carlos registra la app OAuth y carga las variables (§3).
 2. Probar el login real con Sandbox.
-3. Push de las 21 pantallas.
+3. Probar Sandbox una semana en `observar` y decidir si pasa a `exigir`.
 4. Bitácora en el servidor (§8).
 5. `exigir`, solo con aprobación de Carlos.
 
